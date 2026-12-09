@@ -4088,7 +4088,7 @@ const youHead = (style: Style): string => {
   return style.bubbleLabels === 'small' ? 'You ● ' : `You  ${headDot(style)} `
 }
 
-const claudeHead = (style: Style): string => style.bubbleLabels === 'small' ? '● Claude' : `${headDot(style)}  Claude`
+const claudeHead = (style: Style): string => style.bubbleLabels === 'small' ? `● ${style.speaker ?? 'Claude'}` : `${headDot(style)}  ${style.speaker ?? 'Claude'}`
 
 const youColor = (theme: Theme): string | undefined => theme.promptBorder ?? theme.diffAdded ?? theme.accent
 
@@ -4248,6 +4248,12 @@ const replyFrame = (el: ElementTable, style: Style, body: RenderElement, columns
     )
   }
   return <el.Box flexDirection="column" flexGrow={1} {...shrinks(style)} paddingX={1} borderStyle="round" borderColor={claudeColor(t)} borderDimColor backgroundColor={fill}>{body}</el.Box>
+}
+
+export const voiced = (style: Style, key: string | undefined): Style => {
+  const speaker = key ? style.speakers.get(key) : undefined
+  if (!speaker) return style
+  return { ...style, speaker: speaker.name, theme: speaker.color ? { ...style.theme, replyBorder: speaker.color } : style.theme }
 }
 
 export const renderReply = (el: ElementTable, style: Style, drawn: RenderElement[], first: boolean, columns: number, corner: boolean): RenderElement => {

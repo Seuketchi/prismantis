@@ -17,6 +17,8 @@ import type { StatusMatrix } from './status'
 import type { Shape, Terminal } from './rtl'
 import { TERMINALS } from './rtl'
 import type { TestMatrix } from './test-report'
+import type { Speakers } from './speakers'
+import { speakersOf } from './speakers'
 
 const TOKENS = [
   'accent', 'heading', 'strong', 'emphasis', 'inlineCode', 'codeText', 'codeCommand', 'codeFlag', 'codeString', 'codeComment', 'codeFill', 'codeBorder',
@@ -54,6 +56,8 @@ export type Style = {
   promptAlign: 'right' | 'left'
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
+  speakers: Speakers
+  speaker?: string
   clock: Clock
   toolStyle: 'chat' | 'tree-dim' | 'tree-bold' | 'classic'
   toolOutput: 'full' | 'quiet' | 'rows'
@@ -168,6 +172,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     promptAlign: pick(options.promptAlign, ['right', 'left'] as const, 'right'),
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
+    speakers: speakersOf(options.speakers, isColor, longHex),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
     toolStyle: pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat'),
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),

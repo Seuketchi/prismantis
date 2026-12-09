@@ -53,6 +53,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `promptAlign` | `right`, `left` (the side of a `bubble` or `framed` prompt; other styles ignore it) | `right` |
 | `replyStyle` | `auto` (`bubble` while `promptStyle` is `bubble`, else `off`), `bubble`, `solid`, `framed`, `off` | `auto` |
 | `bubbleLabels` | `large` (`⬤`), `small` (`●`), `off` (no labels) | `large` |
+| `speakers` | comma-separated skill names, each with an optional `=color`: `suits:donna=#f7768e, suits:harvey`. A reply in a turn that loaded one of them draws under its name (`⬤ Donna`) in that frame color instead of `⬤ Claude`; the next turn goes back to Claude unless it loads one again. Needs a `replyStyle` other than `off` | empty |
 | `clock` | `off`, `24h`, `12h` | `off` |
 | `headingStyle` | `banner`, `bold`, `underline`, `uppercase` | `banner` |
 | `highlightNumbers` | `true`, `false` | `true` |

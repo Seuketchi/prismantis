@@ -11,7 +11,7 @@ import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipbo
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, voiced, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -19,6 +19,8 @@ import { desktopLook } from './desktop'
 import { textRows } from './layout'
 import type { Style } from './theme'
 import { RANDOM_THEMES, pickTheme, resolveStyle } from './theme'
+import type { TurnMessage } from './speakers'
+import { skillKey, speakerOfBlock, speakerTurns } from './speakers'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
@@ -937,6 +939,25 @@ const tintedResult = async <T,>($: EngineInterface, e: RenderInput<'ToolResult'>
 
 const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
+const speech: { said: Map<string, string>; live?: string } = { said: new Map() }
+
+async function learnSpeakers($: any, style: Style): Promise<void> {
+  if (style.speakers.size === 0) return
+  try {
+    const found = await $.session.messages({ last: 400 })
+    if (Array.isArray(found)) speech.said = speakerTurns(found as TurnMessage[], style.speakers)
+  } catch {}
+}
+
+async function speakerFor($: any, style: Style, block: string): Promise<string | undefined> {
+  if (style.speakers.size === 0) return undefined
+  const known = speakerOfBlock(speech.said, block)
+  if (known !== undefined) return known
+  if (speech.live !== undefined) return speech.live
+  await learnSpeakers($, style)
+  return speakerOfBlock(speech.said, block)
+}
+
 export const register: Register = (on, options) => {
   on('engine.create', async (_$, e, next) => ({ ...(await next(e)), prismantis: { markdown: async () => undefined } }))
   if (options.enabled === false) return
@@ -1088,6 +1109,10 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      speech.live = undefined
+      await learnSpeakers($, style)
+    }
     if (e.agentId === undefined) await settleRuns($, runs)
     if (style.clock !== 'off' && e.agentId === undefined) {
       const at = await $.clock.now()
@@ -1096,8 +1121,18 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('turn.start', async (_$, e, next) => {
-    if ((e as { agentId?: string }).agentId === undefined) startTurn(blinker, promptKey(e.text))
+  on('turn.start', async ($, e, next) => {
+    if ((e as { agentId?: string }).agentId === undefined) {
+      startTurn(blinker, promptKey(e.text))
+      await learnSpeakers($, style)
+      speech.live = ''
+    }
+    return next(e)
+  })
+
+  on('skill.prompt', async (_$, e, next) => {
+    const key = skillKey(e.skill, e.pluginName)
+    if (speech.live !== undefined && style.speakers.has(key)) speech.live = key
     return next(e)
   })
   on('turn.step', async function* ($, e, next) {
@@ -1238,7 +1273,7 @@ export const register: Register = (on, options) => {
     const columns = columnsOf(e.viewport, surfaceStyle)
     const framed = replyStyleFor(surfaceStyle, e.props.text)
     const drawn = drawMarkdown($, el, narration ? { ...framed, narration } : framed, blocks, columns - replyRoom(framed), math, pictures, reply, open, { id: e.requestId, press: reach.marks })
-    return renderReply(el, framed, drawn, e.props.isFirstOfReply === true, columns, corner)
+    return renderReply(el, voiced(framed, await speakerFor($, framed, e.props.text)), drawn, e.props.isFirstOfReply === true, columns, corner)
   })
 
   on('prismantis.markdown', here, async ($, e, next) => {

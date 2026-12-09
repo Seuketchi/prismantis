@@ -205,6 +205,12 @@
       "default": "large",
       "options": ["large", "small", "off"]
     },
+    "speakers": {
+      "type": "string",
+      "title": "Reply speakers",
+      "description": "Skills that speak in their own name: a reply in a turn that loaded one draws under that name (plugin:donna draws as Donna) instead of Claude, in its own frame color. Comma-separated skill names, each with an optional =color: suits:donna=#f7768e, suits:harvey=#7aa2f7. Empty keeps Claude.",
+      "default": ""
+    },
     "clock": {
       "type": "string",
       "title": "Clock times",
