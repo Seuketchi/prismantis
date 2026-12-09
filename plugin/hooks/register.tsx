@@ -75,6 +75,7 @@ const latexDir = atom({ plugin: 'prismantis', key: 'dir' } as const, '')
 const unfolded = atom({ plugin: 'prismantis', key: 'unfolded' } as const, [] as string[])
 const sent = atom({ plugin: 'prismantis', key: 'sent' } as const, [])
 const turnEnds = atom({ plugin: 'prismantis', key: 'turnEnds' } as const, [])
+const speechSeen = atom({ plugin: 'prismantis', key: 'speech' } as const, 0)
 const setupAt = atom({ plugin: 'prismantis', key: 'setupAt' } as const, 0)
 const setupFocus = atom({ plugin: 'prismantis', key: 'setupFocus' } as const, '')
 const setupLand = atom({ plugin: 'prismantis', key: 'setupLand' } as const, '')
@@ -939,7 +940,7 @@ const tintedResult = async <T,>($: EngineInterface, e: RenderInput<'ToolResult'>
 
 const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
-const speech: { said: Map<string, string>; live?: string } = { said: new Map() }
+const speech: { said: Map<string, string>; live?: string; pending?: string } = { said: new Map() }
 
 async function learnSpeakers($: any, style: Style): Promise<void> {
   if (style.speakers.size === 0) return
@@ -951,6 +952,7 @@ async function learnSpeakers($: any, style: Style): Promise<void> {
 
 async function speakerFor($: any, style: Style, block: string): Promise<string | undefined> {
   if (style.speakers.size === 0) return undefined
+  await read($, speechSeen)
   const known = speakerOfBlock(speech.said, block)
   if (known !== undefined) return known
   if (speech.live !== undefined) return speech.live
@@ -1111,7 +1113,10 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
       speech.live = undefined
-      await learnSpeakers($, style)
+      if (style.speakers.size > 0) {
+        await learnSpeakers($, style)
+        await update($, speechSeen, n => (n ?? 0) + 1)
+      }
     }
     if (e.agentId === undefined) await settleRuns($, runs)
     if (style.clock !== 'off' && e.agentId === undefined) {
@@ -1125,14 +1130,17 @@ export const register: Register = (on, options) => {
     if ((e as { agentId?: string }).agentId === undefined) {
       startTurn(blinker, promptKey(e.text))
       await learnSpeakers($, style)
-      speech.live = ''
+      speech.live = speech.pending ?? ''
+      speech.pending = undefined
     }
     return next(e)
   })
 
   on('skill.prompt', async (_$, e, next) => {
     const key = skillKey(e.skill, e.pluginName)
-    if (speech.live !== undefined && style.speakers.has(key)) speech.live = key
+    if (!style.speakers.has(key)) return next(e)
+    if (speech.live === undefined) speech.pending = key
+    else speech.live = key
     return next(e)
   })
   on('turn.step', async function* ($, e, next) {

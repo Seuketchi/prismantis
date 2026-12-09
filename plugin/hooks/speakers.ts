@@ -31,9 +31,13 @@ export const skillKey = (skill: string, pluginName?: string): string => {
 }
 
 const COMMAND = /<command-name>\/?([^<\s]+)<\/command-name>/g
+const TYPED = /^\s*\/([a-z0-9_-]+(?::[a-z0-9_-]+)?)(?=\s|$)/i
 
 const loadsOf = (message: TurnMessage, speakers: Speakers): string[] => {
-  if (message.role === 'user') return [...message.text.matchAll(COMMAND)].map(m => skillKey(m[1]!)).filter(k => speakers.has(k))
+  if (message.role === 'user') {
+    const typed = TYPED.exec(message.text)?.[1]
+    return [...[...message.text.matchAll(COMMAND)].map(m => m[1]!), ...(typed ? [typed] : [])].map(k => skillKey(k)).filter(k => speakers.has(k))
+  }
   return (message.toolUses ?? [])
     .filter(use => use.tool === 'Skill' && typeof use.input?.skill === 'string')
     .map(use => skillKey(String(use.input!.skill)))

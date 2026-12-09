@@ -44,6 +44,8 @@ test('a reply takes the speaker its own turn loaded, and the next turn goes back
   expect(speakerOfBlock(map, '  The memo is ready.')).toBe('suits:donna')
   expect(speakerOfBlock(map, 'never said')).toBeUndefined()
   expect(speakerTurns([said('x', 'suits:tdd')], speakers).get('x')).toBe('')
+  expect(speakerTurns([user('/suits:donna hi'), said('Already expected you.')], speakers).get('Already expected you.')).toBe('suits:donna')
+  expect(speakerTurns([user('/suits:donnas hi'), said('y')], speakers).get('y')).toBe('')
 })
 
 test('a reply in a turn that loaded a speaker draws under its name in its color', { options: { speakers: cast, replyStyle: 'framed' } }, async ($, on) => {
