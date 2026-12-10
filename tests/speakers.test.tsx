@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { skillKey, speakerOfBlock, speakerTurns, speakersOf } from '../hooks/speakers'
+import { namedSpeaker, skillKey, speakerOfBlock, speakerTurns, speakersOf } from '../hooks/speakers'
 import { resolveStyle } from '../hooks/theme'
 
 const cast = 'suits:donna=#f7768e, suits:harvey=#7aa2f7, suits:mike'
@@ -58,5 +58,27 @@ test('a reply in a turn that loaded a speaker draws under its name in its color'
     const plain = await $.ui.mount({ plugin: 'prismantis', component: 'AssistantMessage' as const, props: { text: 'Done here.', isFirstOfReply: true }, viewport: { columns: 80, rows: 20 }, surface })
     expect(await plain.find({ type: 'Text', text: /^⬤ {2}Claude$/ })).toBeDefined()
     await plain.unmount()
+  }
+})
+
+test('a reply that opens with a cast name and a colon is that character speaking', async () => {
+  expect(namedSpeaker('**Donna:** The grant is under way.', speakers)).toEqual({ key: 'suits:donna', text: 'The grant is under way.' })
+  expect(namedSpeaker('Harvey: ship it.\n\nMore.', speakers)).toEqual({ key: 'suits:harvey', text: 'ship it.\n\nMore.' })
+  expect(namedSpeaker('**Donna**: done.', speakers)).toEqual({ key: 'suits:donna', text: 'done.' })
+  expect(namedSpeaker('Note: nothing here.', speakers)).toBeUndefined()
+  expect(namedSpeaker('**Donna:** handled.\n\n**Harvey:** we build it.', speakers)).toBeUndefined()
+  expect(namedSpeaker('Donna:', speakers)).toBeUndefined()
+  expect(namedSpeaker('**Donna: half bold', speakers)).toBeUndefined()
+  expect(namedSpeaker('Donna: hi', resolveStyle({}).speakers)).toBeUndefined()
+})
+
+test('a labelled reply draws under that name with the label dropped from its text', { options: { speakers: cast, replyStyle: 'framed' } }, async ($, on) => {
+  on('session.messages', () => ({ value: [] as never }))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const reply = await $.ui.mount({ plugin: 'prismantis', component: 'AssistantMessage' as const, props: { text: '**Donna:** The staging grant is under way.', isFirstOfReply: true }, viewport: { columns: 80, rows: 20 }, surface })
+    expect((await reply.find({ type: 'Text', text: /^⬤ {2}Donna$/ }))?.props.color).toBe('#f7768e')
+    expect(await reply.find({ type: 'Text', text: /Donna:/ })).toBeUndefined()
+    expect(await reply.find({ type: 'Text', text: /staging grant/ })).toBeDefined()
+    await reply.unmount()
   }
 })

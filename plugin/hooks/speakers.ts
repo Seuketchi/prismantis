@@ -78,3 +78,27 @@ export const speakerOfBlock = (said: ReadonlyMap<string, string>, block: string)
   for (const [text, key] of said) if (text.includes(probe)) found = key
   return found
 }
+
+const LABEL = /^(\s*)(\*\*|__)?([A-Za-z][A-Za-z0-9_-]*)(\*\*|__)?:(\*\*|__)?[ \t]*/
+const LINE_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*|__)?([A-Za-z][A-Za-z0-9_-]*)(?:\*\*|__)?:/gm
+
+const keyOfName = (speakers: Speakers, name: string): string | undefined => {
+  const wanted = name.toLowerCase()
+  for (const [key, speaker] of speakers) if (speaker.name.toLowerCase() === wanted) return key
+  return undefined
+}
+
+export const namedSpeaker = (text: string, speakers: Speakers): { key: string; text: string } | undefined => {
+  if (speakers.size === 0) return undefined
+  const label = LABEL.exec(text)
+  if (!label) return undefined
+  const open = label[2] ?? ''
+  const close = (label[4] ?? '') + (label[5] ?? '')
+  if (open !== close) return undefined
+  const key = keyOfName(speakers, label[3]!)
+  if (!key) return undefined
+  const others = [...text.matchAll(LINE_LABEL)].map(m => keyOfName(speakers, m[1]!)).filter(k => k && k !== key)
+  if (others.length > 0) return undefined
+  const rest = text.slice(label[0].length)
+  return rest.trim() ? { key, text: label[1] + rest } : undefined
+}

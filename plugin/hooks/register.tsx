@@ -20,7 +20,7 @@ import { textRows } from './layout'
 import type { Style } from './theme'
 import { RANDOM_THEMES, pickTheme, resolveStyle } from './theme'
 import type { TurnMessage } from './speakers'
-import { skillKey, speakerOfBlock, speakerTurns } from './speakers'
+import { namedSpeaker, skillKey, speakerOfBlock, speakerTurns } from './speakers'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
@@ -1267,7 +1267,9 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AssistantMessage', ...here }, async ($, e, next) => {
     if (e.surface === 'terminal' && e.viewport?.columns) pane = e.viewport.columns
-    const blocks = parseCached(e.props.text)
+    const named = namedSpeaker(e.props.text, style.speakers)
+    const text = named?.text ?? e.props.text
+    const blocks = parseCached(text)
     if (blocks.length === 0) return next(e)
     const el = $.ui.resolve(e)
     const narration = style.toolStyle === 'tree-bold' && blocks.length === 1 && blocks[0]!.kind === 'paragraph'
@@ -1276,12 +1278,12 @@ export const register: Register = (on, options) => {
     const pictures = await picturesOf($, style, probes, e.surface, blocks)
     const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e.surface) }
     const open = await read($, unfolded)
-    const reply = blocks.length > 1 || hasRtl(e.props.text) ? e.props.text : undefined
+    const reply = blocks.length > 1 || hasRtl(text) ? text : undefined
     const corner = reply !== undefined && markerRoom(surfaceStyle) > 0
     const columns = columnsOf(e.viewport, surfaceStyle)
-    const framed = replyStyleFor(surfaceStyle, e.props.text)
+    const framed = replyStyleFor(surfaceStyle, text)
     const drawn = drawMarkdown($, el, narration ? { ...framed, narration } : framed, blocks, columns - replyRoom(framed), math, pictures, reply, open, { id: e.requestId, press: reach.marks })
-    return renderReply(el, voiced(framed, await speakerFor($, framed, e.props.text)), drawn, e.props.isFirstOfReply === true, columns, corner)
+    return renderReply(el, voiced(framed, named?.key ?? await speakerFor($, framed, e.props.text)), drawn, e.props.isFirstOfReply === true, columns, corner)
   })
 
   on('prismantis.markdown', here, async ($, e, next) => {
